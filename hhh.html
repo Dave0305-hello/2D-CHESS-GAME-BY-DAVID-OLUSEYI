@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>David Oluseyi - Pro Chess Championship</title>
+    <style>
+        :root {
+            --bg-dark: #0f0f13;
+            --panel-bg: #1e1e24;
+            --brand-red: #e10600;
+            --brand-gold: #ffb800;
+            --board-light: #f0d9b5;
+            --board-dark: #b58863;
+            --text-main: #ffffff;
+        }
+
+        body {
+            margin: 0; padding: 0; background: var(--bg-dark); color: var(--text-main);
+            font-family: 'Segoe UI', sans-serif;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            min-height: 100vh; overflow: hidden;
+        }
+
+        /* --- SCREEN ROUTING --- */
+        .screen {
+            position: absolute; width: 100%; height: 100%;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            background: var(--bg-dark); z-index: 10;
+        }
+        .hidden { display: none !important; }
+
+        h1 { font-size: 3rem; margin: 0; text-transform: uppercase; font-style: italic; }
+        .branding { color: var(--brand-gold); letter-spacing: 4px; margin-bottom: 30px; font-weight: bold; }
+        
+        .menu-panel {
+            background: var(--panel-bg); padding: 30px; border-radius: 12px;
+            border-top: 5px solid var(--brand-red); width: 420px; text-align: center;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.8);
+        }
+
+        button {
+            width: 100%; padding: 15px; margin: 8px 0; background: var(--brand-red);
+            color: white; border: none; font-size: 1.1rem; font-weight: 900;
+            cursor: pointer; text-transform: uppercase; border-radius: 4px;
+        }
+        button:hover { background: white; color: var(--brand-red); transform: translateY(-2px); }
+        .btn-secondary { background: #444; }
+
+        select, input {
+            width: 90%; padding: 12px; margin: 8px 0; background: #111;
+            color: white; border: 1px solid #444; border-radius: 4px;
+        }
+
+        /* --- BRACKET --- */
+        .bracket-container { display: flex; flex-direction: column; align-items: center; gap: 20px; width: 90%; }
+        .bracket-round { display: flex; flex-wrap: wrap; justify-content: center; gap: 15px; }
+        .match-card {
+            background: #222; border: 2px solid #444; padding: 12px; border-radius: 8px; width: 180px; text-align: center;
+        }
+        .match-card.active { border-color: var(--brand-gold); box-shadow: 0 0 15px rgba(255,184,0,0.4); }
+        .winner-text { color: var(--brand-gold); }
+
+        /* --- CHESS BOARD --- */
+        #game-layout { display: flex; gap: 30px; align-items: flex-start; }
+        #board {
+            display: grid; grid-template-columns: repeat(8, 65px); grid-template-rows: repeat(8, 65px);
+            border: 10px solid #222; border-radius: 4px;
+        }
+        .square {
+            width: 65px; height: 65px; display: flex; align-items: center; justify-content: center;
+            font-size: 40px; cursor: pointer; user-select: none;
+        }
+        .light { background: var(--board-light); }
+        .dark { background: var(--board-dark); }
+        .selected { background: #7b61ff !important; }
+        .check-glow { background: #ff4d4d !important; box-shadow: inset 0 0 15px black; }
+        
+        #hud { background: var(--panel-bg); padding: 20px; border-radius: 8px; width: 260px; border-left: 5px solid var(--brand-red); }
+        #check-msg { color: #ff4d4d; font-weight: bold; font-size: 1.4rem; display: none; margin-top: 10px; animation: blink 1s infinite; }
+        @keyframes blink { 0% { opacity: 1; } 50% { opacity: 0.3; } 100% { opacity: 1; } }
+    </style>
+</head>
+<body>
+
+    <div id="scr-intro" class="screen">
+        <h1>2D CHESS GAME</h1>
+        <div class="branding">MADE BY DAVID OLUSEYI</div>
+        <button style="width: 250px;" onclick="nav('scr-main')">PLAY GAME</button>
+    </div>
+
+    <div id="scr-main" class="screen hidden">
+        <div class="menu-panel">
+            <h1>MODES</h1>
+            <button onclick="nav('scr-quick')">QUICK MATCH</button>
+            <button onclick="nav('scr-champ')">CHAMPIONSHIP</button>
+        </div>
+    </div>
+
+    <div id="scr-quick" class="screen hidden">
+        <div class="menu-panel">
+            <h2>QUICK MATCH</h2>
+            <button onclick="startQuick('AI')">VS AI</button>
+            <button onclick="startQuick('LIVE')">VS LIVE PERSON</button>
+            <button class="btn-secondary" onclick="nav('scr-main')">BACK</button>
+        </div>
+    </div>
+
+    <div id="scr-champ" class="screen hidden">
+        <div class="menu-panel">
+            <h2>CHAMPIONSHIP</h2>
+            <button onclick="nav('scr-ai-setup')">AI TOURNAMENT</button>
+            <button onclick="nav('scr-live-setup')">LIVE TOURNAMENT</button>
+            <button class="btn-secondary" onclick="nav('scr-main')">BACK</button>
+        </div>
+    </div>
+
+    <div id="scr-ai-setup" class="screen hidden">
+        <div class="menu-panel">
+            <h3>AI BRACKET SETTINGS</h3>
+            <select id="ai-size"><option value="8">Quarter-Finals</option><option value="4">Semi-Finals</option></select>
+            <input type="text" id="ai-name" value="PLAYER 1">
+            <button onclick="initTourney('AI')">START BRACKET</button>
+        </div>
+    </div>
+
+    <div id="scr-live-setup" class="screen hidden">
+        <div class="menu-panel">
+            <h3>LIVE BRACKET SETTINGS</h3>
+            <select id="live-size" onchange="genInputs()"><option value="4">Semi-Finals</option><option value="8">Quarter-Finals</option></select>
+            <div id="live-ins" style="margin: 10px 0; max-height: 200px; overflow-y:auto;"></div>
+            <button onclick="initTourney('LIVE')">START TOURNAMENT</button>
+        </div>
+    </div>
+
+    <div id="scr-bracket" class="screen hidden">
+        <h1 id="bracket-title">CHAMPIONS CHART</h1>
+        <div id="bracket-ui" class="bracket-container"></div>
+        <button id="btn-next" style="width: 300px; margin-top: 20px;" onclick="nextMatch()">PLAY NEXT MATCH</button>
+    </div>
+
+    <div id="scr-game" class="screen hidden">
+        <div id="game-layout">
+            <div id="board"></div>
+            <div id="hud">
+                <div id="hud-match" style="color:var(--brand-gold); font-weight:bold; margin-bottom:10px;"></div>
+                <div id="hud-turn">TURN: WHITE</div>
+                <div id="check-msg">CHECK!</div>
+                <button class="btn-secondary" style="margin-top:20px;" onclick="location.reload()">FORFEIT</button>
+            </div>
+        </div>
+    </div>
+
+<script>
+/**
+ * DAVID OLUSEYI CHESS ENGINE - PRO CHECKMATE VERSION
+ */
+let board = [];
+let turn = 'white';
+let selected = null;
+let mode = 'AI';
+let p1, p2;
+let tourneyList = [];
+let currentMatchIdx = 0;
+let isTourney = false;
+
+const PIECES = {
+    white: { k:'♔', q:'♕', r:'♖', b:'♗', n:'♘', p:'♙' },
+    black: { k:'♚', q:'♛', r:'♜', b:'♝', n:'♞', p:'♟' }
+};
+
+function nav(id) {
+    document.querySelectorAll('.screen').forEach(s => s.classList.add('hidden'));
+    document.getElementById(id).classList.remove('hidden');
+    if(id === 'scr-live-setup') genInputs();
+}
+
+function genInputs() {
+    const size = document.getElementById('live-size').value;
+    const cont = document.getElementById('live-ins');
+    cont.innerHTML = '';
+    for(let i=1; i<=size; i++) cont.innerHTML += `<input id="lp${i}" value="TEAM ${i}">`;
+}
+
+function startQuick(m) {
+    mode = m; p1 = {name: "PLAYER 1", human: true}; p2 = {name: m==='AI'?"AI BOT":"PLAYER 2", human: m!=='AI'};
+    isTourney = false; resetBoard(); nav('scr-game');
+}
+
+function initTourney(type) {
+    isTourney = true; mode = type; currentMatchIdx = 0;
+    const size = document.getElementById(type==='AI'?'ai-size':'live-size').value;
+    let players = [];
+    if(type==='AI') {
+        players.push({name: document.getElementById('ai-name').value, human: true});
+        for(let i=1; i<size; i++) players.push({name: "BOT "+i, human: false});
+    } else {
+        for(let i=1; i<=size; i++) players.push({name: document.getElementById('lp'+i).value, human: true});
+    }
+    players.sort(() => Math.random() - 0.5);
+    tourneyList = [];
+    for(let i=0; i<players.length; i+=2) tourneyList.push({p1: players[i], p2: players[i+1], winner: null});
+    renderBracket(); nav('scr-bracket');
+}
+
+function renderBracket() {
+    const ui = document.getElementById('bracket-ui');
+    ui.innerHTML = '';
+    tourneyList.forEach((m, i) => {
+        const active = i === currentMatchIdx ? 'active' : '';
+        ui.innerHTML += `<div class="match-card ${active}">
+            <span class="${m.winner===m.p1?'winner-text':''}">${m.p1.name}</span><br>VS<br>
+            <span class="${m.winner===m.p2?'winner-text':''}">${m.p2.name}</span>
+        </div>`;
+    });
+}
+
+function nextMatch() {
+    const m = tourneyList[currentMatchIdx];
+    if(mode === 'AI' && !m.p1.human && !m.p2.human) {
+        m.winner = Math.random() > 0.5 ? m.p1 : m.p2;
+        currentMatchIdx++;
+        if(currentMatchIdx >= tourneyList.length) finalizeRound(); else renderBracket();
+        return;
+    }
+    p1 = m.p1; p2 = m.p2; resetBoard(); nav('scr-game');
+}
+
+function finalizeRound() {
+    if(tourneyList.length === 1) {
+        alert("CHAMPION: " + tourneyList[0].winner.name);
+        location.reload();
+    } else {
+        const nextSet = tourneyList.map(m => m.winner);
+        tourneyList = [];
+        for(let i=0; i<nextSet.length; i+=2) tourneyList.push({p1: nextSet[i], p2: nextSet[i+1], winner: null});
+        currentMatchIdx = 0; renderBracket();
+    }
+}
+
+// --- CHESS ENGINE LOGIC ---
+
+function resetBoard() {
+    board = [
+        ['r','n','b','q','k','b','n','r'],
+        ['p','p','p','p','p','p','p','p'],
+        [null,null,null,null,null,null,null,null],
+        [null,null,null,null,null,null,null,null],
+        [null,null,null,null,null,null,null,null],
+        [null,null,null,null,null,null,null,null],
+        ['P','P','P','P','P','P','P','P'],
+        ['R','N','B','Q','K','B','N','R']
+    ];
+    turn = 'white'; selected = null;
+    document.getElementById('hud-match').innerText = `${p1.name} VS ${p2.name}`;
+    renderBoard();
+}
+
+function renderBoard() {
+    const bEl = document.getElementById('board');
+    bEl.innerHTML = '';
+    const kingPos = findKing(turn, board);
+    const inCheck = isAttacked(kingPos.r, kingPos.c, turn === 'white' ? 'black' : 'white', board);
+    document.getElementById('check-msg').style.display = inCheck ? 'block' : 'none';
+
+    for(let r=0; r<8; r++) {
+        for(let c=0; c<8; c++) {
+            const sq = document.createElement('div');
+            sq.className = `square ${(r+c)%2===0?'light':'dark'}`;
+            if(selected && selected.r === r && selected.c === c) sq.classList.add('selected');
+            if(inCheck && r === kingPos.r && c === kingPos.c) sq.classList.add('check-glow');
+            
+            const p = board[r][c];
+            if(p) {
+                const isW = p === p.toUpperCase();
+                sq.innerText = isW ? PIECES.white[p.toLowerCase()] : PIECES.black[p];
+                sq.style.color = isW ? "#fff" : "#000";
+            }
+            sq.onclick = () => handleClick(r, c);
+            bEl.appendChild(sq);
+        }
+    }
+}
+
+function handleClick(r, c) {
+    if(turn === 'black' && !p2.human) return;
+    const p = board[r][c];
+    if(selected) {
+        if(getLegalMoves(turn).some(m => m.r1===selected.r && m.c1===selected.c && m.r2===r && m.c2===c)) {
+            movePiece(selected.r, selected.c, r, c);
+        } else { selected = null; renderBoard(); }
+    } else {
+        if(p && ((turn==='white' && p===p.toUpperCase()) || (turn==='black' && p===p.toLowerCase()))) {
+            selected = {r, c}; renderBoard();
+        }
+    }
+}
+
+function movePiece(r1, c1, r2, c2) {
+    board[r2][c2] = board[r1][c1];
+    board[r1][c1] = null;
+    selected = null;
+    turn = turn === 'white' ? 'black' : 'white';
+    renderBoard();
+
+    const legals = getLegalMoves(turn);
+    if(legals.length === 0) {
+        const k = findKing(turn, board);
+        if(isAttacked(k.r, k.c, turn==='white'?'black':'white', board)) {
+            const winColor = turn === 'white' ? 'black' : 'white';
+            alert("CHECKMATE! " + (winColor==='white'?p1.name:p2.name) + " WINS.");
+            endGame(winColor);
+        } else {
+            alert("STALEMATE!"); endGame('white');
+        }
+    } else if(turn === 'black' && !p2.human) {
+        setTimeout(aiMove, 500);
+    }
+}
+
+function endGame(winColor) {
+    const winner = winColor === 'white' ? p1 : p2;
+    if(isTourney) {
+        tourneyList[currentMatchIdx].winner = winner;
+        currentMatchIdx++;
+        if(currentMatchIdx >= tourneyList.length) finalizeRound(); else { renderBracket(); nav('scr-bracket'); }
+    } else { nav('scr-main'); }
+}
+
+function findKing(color, b) {
+    const target = color === 'white' ? 'K' : 'k';
+    for(let r=0; r<8; r++) for(let c=0; c<8; c++) if(b[r][c] === target) return {r, c};
+}
+
+function isAttacked(tr, tc, attColor, b) {
+    for(let r=0; r<8; r++) {
+        for(let c=0; c<8; c++) {
+            const p = b[r][c];
+            if(p && ((attColor==='white' && p===p.toUpperCase()) || (attColor==='black' && p===p.toLowerCase()))) {
+                if(canReach(r, c, tr, tc, b)) return true;
+            }
+        }
+    }
+    return false;
+}
+
+function canReach(r1, c1, r2, c2, b) {
+    const p = b[r1][c1].toLowerCase();
+    const dr = Math.abs(r2-r1), dc = Math.abs(c2-c1);
+    if(r1===r2 && c1===c2) return false;
+    
+    if(p==='p') {
+        const dir = b[r1][c1] === 'P' ? -1 : 1;
+        if(dc === 1 && r2 === r1+dir) return true; // Attack logic for pawns
+        return false;
+    }
+    if(p==='r') return (r1===r2 || c1===c2) && clearPath(r1,c1,r2,c2,b);
+    if(p==='b') return dr===dc && clearPath(r1,c1,r2,c2,b);
+    if(p==='q') return (r1===r2 || c1===c2 || dr===dc) && clearPath(r1,c1,r2,c2,b);
+    if(p==='n') return (dr===2 && dc===1) || (dr===1 && dc===2);
+    if(p==='k') return dr<=1 && dc<=1;
+    return false;
+}
+
+function clearPath(r1,c1,r2,c2,b) {
+    const rs = Math.sign(r2-r1), cs = Math.sign(c2-c1);
+    let r = r1+rs, c = c1+cs;
+    while(r!==r2 || c!==c2) { if(b[r][c]) return false; r+=rs; c+=cs; }
+    return true;
+}
+
+function getLegalMoves(color) {
+    const moves = [];
+    for(let r1=0; r1<8; r1++) {
+        for(let c1=0; c1<8; c1++) {
+            const p = board[r1][c1];
+            if(!p || (color==='white' && p!==p.toUpperCase()) || (color==='black' && p!==p.toLowerCase())) continue;
+            
+            for(let r2=0; r2<8; r2++) {
+                for(let c2=0; c2<8; c2++) {
+                    // Standard Move Rules
+                    let valid = false;
+                    const target = board[r2][c2];
+                    if(target && ((color==='white' && target===target.toUpperCase()) || (color==='black' && target===target.toLowerCase()))) continue;
+                    
+                    const pLow = p.toLowerCase();
+                    const dr = Math.abs(r2-r1), dc = Math.abs(c2-c1);
+                    if(pLow === 'p') {
+                        const dir = p==='P' ? -1 : 1;
+                        if(c1===c2 && !target && r2===r1+dir) valid = true;
+                        if(c1===c2 && !target && r2===r1+2*dir && ((p==='P'&&r1===6)||(p==='p'&&r1===1)) && !board[r1+dir][c1]) valid = true;
+                        if(dc===1 && r2===r1+dir && target) valid = true;
+                    } else { valid = canReach(r1, c1, r2, c2, board); }
+
+                    if(valid) {
+                        const temp = board.map(row => [...row]);
+                        temp[r2][c2] = temp[r1][c1]; temp[r1][c1] = null;
+                        const k = findKing(color, temp);
+                        if(!isAttacked(k.r, k.c, color==='white'?'black':'white', temp)) {
+                            moves.push({r1, c1, r2, c2, score: target?10:0});
+                        }
+                    }
+                }
+            }
+        }
+    }
+    return moves;
+}
+
+function aiMove() {
+    const legals = getLegalMoves('black');
+    if(legals.length > 0) {
+        legals.sort((a,b) => b.score - a.score);
+        const choice = legals[0];
+        movePiece(choice.r1, choice.c1, choice.r2, choice.c2);
+    }
+}
+</script>
+</body>
+</html>
